@@ -581,6 +581,14 @@ export function StreamingGeoChart() {
     showZoomControl: true,
     showCenterDisplay: true,
     pointOpacity: 0.7,
+    tooltip: {
+      items: [
+        { field: 'category', name: 'Category' },
+        { field: 'value', name: 'Value', format: (v) => Number(v).toLocaleString('en-US') },
+        { field: 'latitude', name: 'Lat', format: (v) => Number(v).toFixed(2) },
+        { field: 'longitude', name: 'Lng', format: (v) => Number(v).toFixed(2) },
+      ],
+    },
   };
 
   const btnBase: React.CSSProperties = {
