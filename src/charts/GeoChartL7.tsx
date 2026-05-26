@@ -158,6 +158,22 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
   useEffect(() => {
     if (!containerRef.current || sceneRef.current) return;
 
+    // React 18 Strict Mode (dev) double-mounts every effect: mount → cleanup
+    // → re-mount, all synchronously. L7's Scene constructor synchronously
+    // appends a WebGL canvas to the container, but scene.destroy() can't
+    // fully tear it down before the second mount runs — so without this
+    // guard the first scene's canvas stays in the DOM next to the second
+    // one. Its event listeners die with the destroyed scene, so it freezes
+    // showing the initial frame's data points and never updates again.
+    while (containerRef.current.firstChild) {
+      containerRef.current.removeChild(containerRef.current.firstChild);
+    }
+
+    // Tracks whether this effect has been cleaned up. L7's 'loaded' event
+    // fires asynchronously after tile load; if cleanup ran first we must
+    // not attach a layer to the (now-destroyed) scene.
+    let cancelled = false;
+
     const mapStyle = buildRasterStyle(tileProvider);
 
     const scene = new Scene({
@@ -176,6 +192,7 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
     });
 
     scene.on('loaded', () => {
+      if (cancelled) return;
       const layer = new PointLayer({ name: 'geoLayer' });
       layer
         .source([], { parser: { type: 'json', x: 'lng', y: 'lat' } })
@@ -232,6 +249,7 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
     sceneRef.current = scene;
 
     return () => {
+      cancelled = true;
       loadedRef.current = false;
       sceneRef.current = null;
       layerRef.current = null;
