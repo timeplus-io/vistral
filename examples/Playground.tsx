@@ -688,8 +688,13 @@ export function Playground() {
                   </select>
                 </>
               )}
+            </div>
+          )}
 
-              <label style={{ ...labelStyle, marginTop: '10px' }}>Color Palette</label>
+          {/* Color Palette — applies to all chart types that consume config.colors */}
+          {(chartType === 'line' || chartType === 'area' || chartType === 'bar' || chartType === 'column' || chartType === 'geo') && (
+            <div style={panelStyle}>
+              <div style={sectionTitleStyle}>Color Palette</div>
               <select
                 value={paletteIndex}
                 onChange={(e) => setPaletteIndex(Number(e.target.value))}

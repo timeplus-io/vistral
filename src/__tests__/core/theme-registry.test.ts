@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { registerTheme, resolveTheme, buildG2ThemeObject, buildTooltipCss, isDarkTheme } from '../../core/theme-registry';
+import { registerTheme, resolveTheme, buildG2ThemeObject, buildTooltipCss, isDarkTheme, resolveSeriesPalette } from '../../core/theme-registry';
 import { DARK_THEME, LIGHT_THEME } from '../../types/theme';
 import type { VistralTheme } from '../../types/theme';
+import { DEFAULT_PALETTE } from '../../themes';
 
 describe('resolveTheme', () => {
   it('returns DARK_THEME for "dark"', () => {
@@ -177,6 +178,35 @@ describe('isDarkTheme', () => {
   it('should return false for a registered named theme that extends light', () => {
     registerTheme('test-light-named', { extends: 'light', palette: ['#000'] });
     expect(isDarkTheme('test-light-named')).toBe(false);
+  });
+});
+
+describe('resolveSeriesPalette', () => {
+  it('prefers per-chart colors when provided', () => {
+    const colors = ['#ff0000', '#00ff00'];
+    expect(resolveSeriesPalette('dark', colors)).toEqual(colors);
+  });
+
+  it('falls back to theme.palette when colors is omitted', () => {
+    const theme: VistralTheme = { ...DARK_THEME, palette: ['#aaaaaa', '#bbbbbb'] };
+    expect(resolveSeriesPalette(theme)).toEqual(['#aaaaaa', '#bbbbbb']);
+  });
+
+  it('falls back to theme.palette when colors is an empty array', () => {
+    const theme: VistralTheme = { ...DARK_THEME, palette: ['#aaaaaa'] };
+    expect(resolveSeriesPalette(theme, [])).toEqual(['#aaaaaa']);
+  });
+
+  it('falls back to DEFAULT_PALETTE when neither colors nor theme.palette is set', () => {
+    const theme: VistralTheme = { ...DARK_THEME, palette: undefined };
+    expect(resolveSeriesPalette(theme)).toEqual(DEFAULT_PALETTE.values);
+  });
+
+  it('resolves string theme names', () => {
+    // dark/light themes both define a palette; either way result must be non-empty
+    const result = resolveSeriesPalette('dark');
+    expect(Array.isArray(result)).toBe(true);
+    expect(result.length).toBeGreaterThan(0);
   });
 });
 

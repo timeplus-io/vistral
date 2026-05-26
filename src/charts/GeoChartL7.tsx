@@ -14,8 +14,7 @@ import type { GeoChartConfig, StreamDataSource } from '../types';
 import type { VistralTheme } from '../types/theme';
 import { DEFAULT_MAX_ITEMS } from '../types/spec';
 import { findColumnIndex, rowToArray, applyTemporalFilter } from '../utils';
-import { multiColorPalettes } from '../themes';
-import { isDarkTheme } from '../core/theme-registry';
+import { isDarkTheme, resolveSeriesPalette } from '../core/theme-registry';
 
 // ─── Tile style builders ────────────────────────────────────────────────────
 
@@ -60,6 +59,7 @@ export interface GeoChartL7Props {
 function useGeoPoints(
   dataSource: StreamDataSource,
   config: GeoChartConfig,
+  theme: string | VistralTheme | undefined,
   maxItems?: number
 ) {
   const latIndex  = findColumnIndex(dataSource.columns, config.latitude);
@@ -84,7 +84,7 @@ function useGeoPoints(
       });
     }
 
-    const palette = multiColorPalettes[0]?.values ?? ['#3B82F6'];
+    const palette = resolveSeriesPalette(theme, config.colors);
 
     // Size range
     let sizeMin = Infinity, sizeMax = -Infinity;
@@ -120,7 +120,7 @@ function useGeoPoints(
       })
       .filter(Boolean) as Array<{ lat: number; lng: number; color: string; size: number }>;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataSource, latIndex, lngIndex, colorIndex, sizeIndex, config]);
+  }, [dataSource, latIndex, lngIndex, colorIndex, sizeIndex, config, theme]);
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -152,11 +152,27 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
   const initCenter   = config.center ?? [0, 0]; // [lat, lng]
   const initZoom     = config.zoom ?? 2;
 
-  const points = useGeoPoints(dataSource, config, maxItems);
+  const points = useGeoPoints(dataSource, config, theme, maxItems);
 
   // ── Scene initialisation (once on mount) ─────────────────────────────────
   useEffect(() => {
     if (!containerRef.current || sceneRef.current) return;
+
+    // React 18 Strict Mode (dev) double-mounts every effect: mount → cleanup
+    // → re-mount, all synchronously. L7's Scene constructor synchronously
+    // appends a WebGL canvas to the container, but scene.destroy() can't
+    // fully tear it down before the second mount runs — so without this
+    // guard the first scene's canvas stays in the DOM next to the second
+    // one. Its event listeners die with the destroyed scene, so it freezes
+    // showing the initial frame's data points and never updates again.
+    while (containerRef.current.firstChild) {
+      containerRef.current.removeChild(containerRef.current.firstChild);
+    }
+
+    // Tracks whether this effect has been cleaned up. L7's 'loaded' event
+    // fires asynchronously after tile load; if cleanup ran first we must
+    // not attach a layer to the (now-destroyed) scene.
+    let cancelled = false;
 
     const mapStyle = buildRasterStyle(tileProvider);
 
@@ -176,6 +192,7 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
     });
 
     scene.on('loaded', () => {
+      if (cancelled) return;
       const layer = new PointLayer({ name: 'geoLayer' });
       layer
         .source([], { parser: { type: 'json', x: 'lng', y: 'lat' } })
@@ -232,6 +249,7 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
     sceneRef.current = scene;
 
     return () => {
+      cancelled = true;
       loadedRef.current = false;
       sceneRef.current = null;
       layerRef.current = null;
