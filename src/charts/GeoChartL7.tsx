@@ -199,11 +199,14 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
         }
       }
 
-      // Emit view changes when a user gesture ends. 'dragend' and 'zoomend'
-      // fire once per interaction (unlike 'mapmove'/'zoomchange' which fire
-      // every frame). We skip events for the first tick after load so any
-      // programmatic moves (e.g. autoFit during initial render) don't trip
-      // a spurious emit.
+      // Emit view changes when a user gesture ends. We use the underlying
+      // MapLibre 'moveend' event, which covers both pan AND zoom completion.
+      // Note: scene.on('dragend',...) does NOT proxy to map drag — L7's
+      // Scene routes 'dragend' to its internal box-select handler instead,
+      // so map pans never reach it. 'moveend' isn't in SceneEventList so it
+      // falls through scene.on → map.on as expected.
+      // We skip events for the first tick after load so any programmatic
+      // moves (e.g. autoFit during initial render) don't trip a spurious emit.
       let viewChangeArmed = false;
       setTimeout(() => { viewChangeArmed = true; }, 0);
       const emitViewChange = () => {
@@ -223,8 +226,7 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
         if (sameCenter && sameZoom) return;
         cb({ ...currentConfig, center: nextCenter, zoom: z });
       };
-      scene.on('dragend', emitViewChange);
-      scene.on('zoomend', emitViewChange);
+      scene.on('moveend', emitViewChange);
     });
 
     sceneRef.current = scene;

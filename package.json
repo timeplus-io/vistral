@@ -1,6 +1,6 @@
 {
   "name": "@timeplus/vistral",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "module",
   "description": "A powerful streaming data visualization library follow grammar of graphics",
   "main": "dist/index.js",
