@@ -17,6 +17,7 @@ import {
   type ChartHandle,
   type TimeSeriesConfig,
   type BarColumnConfig,
+  multiColorPalettes,
 } from '@timeplus/vistral';
 import { ThemeContext } from './App';
 
@@ -27,6 +28,26 @@ function useTheme() {
 }
 
 import { dataGenerators, type DataGenerator } from './data-utils';
+
+// Palettes available in the playground. The first entry uses the theme default
+// (config.colors is undefined); the rest exercise the per-chart palette
+// override wired through compileTimeSeriesConfig / compileBarColumnConfig.
+const PLAYGROUND_PALETTES: { label: string; values?: string[] }[] = [
+  { label: 'Theme default' },
+  ...multiColorPalettes.map(p => ({ label: p.label, values: p.values })),
+  {
+    label: 'Test: Traffic Light',
+    values: ['#EF4444', '#F59E0B', '#10B981'],
+  },
+  {
+    label: 'Test: Mono Cyan',
+    values: ['#22D3EE', '#0E7490', '#155E75', '#67E8F9', '#0891B2'],
+  },
+  {
+    label: 'Test: High Contrast',
+    values: ['#FFFFFF', '#000000', '#FF00FF', '#00FFFF', '#FFFF00'],
+  },
+];
 
 // =============================================================================
 // Chart Type Definitions
@@ -123,6 +144,7 @@ export function Playground() {
   const [showDataLabels, setShowDataLabels] = useState<boolean>(false);
   const [lineStyle, setLineStyle] = useState<'curve' | 'straight'>('curve');
   const [groupType, setGroupType] = useState<'stack' | 'dodge'>('dodge');
+  const [paletteIndex, setPaletteIndex] = useState<number>(0);
 
   // Current data generator
   const generator = dataGenerators[dataSourceKey];
@@ -197,7 +219,7 @@ export function Playground() {
 
     const baseConfig = {
       temporal,
-      colors: undefined, // Use default palette
+      colors: PLAYGROUND_PALETTES[paletteIndex]?.values,
     };
 
     switch (chartType) {
@@ -284,7 +306,7 @@ export function Playground() {
     }
   }, [
     chartType, xAxis, yAxis, colorField, effectiveTemporalMode, temporalField, temporalRange,
-    showLegend, showGridlines, showDataLabels, lineStyle, groupType,
+    showLegend, showGridlines, showDataLabels, lineStyle, groupType, paletteIndex,
     latitudeField, longitudeField, sizeField,
   ]);
 
@@ -665,6 +687,35 @@ export function Playground() {
                     <option value="stack">Stacked</option>
                   </select>
                 </>
+              )}
+
+              <label style={{ ...labelStyle, marginTop: '10px' }}>Color Palette</label>
+              <select
+                value={paletteIndex}
+                onChange={(e) => setPaletteIndex(Number(e.target.value))}
+                style={selectStyle}
+              >
+                {PLAYGROUND_PALETTES.map((p, i) => (
+                  <option key={p.label} value={i}>{p.label}</option>
+                ))}
+              </select>
+              {PLAYGROUND_PALETTES[paletteIndex]?.values && (
+                <div style={{ display: 'flex', gap: '4px', marginTop: '6px', flexWrap: 'wrap' }}>
+                  {PLAYGROUND_PALETTES[paletteIndex]!.values!.map((c, i) => (
+                    <span
+                      key={`${c}-${i}`}
+                      title={c}
+                      style={{
+                        width: '16px',
+                        height: '16px',
+                        backgroundColor: c,
+                        border: `1px solid ${isDark ? '#374151' : '#D1D5DB'}`,
+                        borderRadius: '2px',
+                        display: 'inline-block',
+                      }}
+                    />
+                  ))}
+                </div>
               )}
             </div>
           )}
