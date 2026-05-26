@@ -28,6 +28,12 @@ export interface GeoChartProps {
   style?: React.CSSProperties;
   /** Maximum data points for streaming. Defaults to config.maxItems or DEFAULT_MAX_ITEMS. */
   maxItems?: number;
+  /**
+   * Fired when the user pans or zooms the map. Receives the full config with
+   * updated `center`/`zoom`. Useful for dashboards that want to persist the
+   * camera state alongside the rest of the panel config.
+   */
+  onConfigChange?: (config: GeoChartConfig) => void;
 }
 
 // Tile providers
@@ -242,7 +248,12 @@ export const GeoChart: React.FC<GeoChartProps> = (props) => {
   if (engine === 'l7') {
     return <GeoChartL7 {...props} />;
   }
-  return <GeoChartCanvas {...props} />;
+  // Canvas engine doesn't expose view-change emission yet; drop the prop so it
+  // doesn't surface as an unknown prop on the DOM. (See GeoChartL7 for the
+  // L7-backed implementation.)
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { onConfigChange: _onConfigChange, ...canvasProps } = props;
+  return <GeoChartCanvas {...canvasProps} />;
 };
 
 /**

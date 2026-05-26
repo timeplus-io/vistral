@@ -46,6 +46,13 @@ export interface GeoChartL7Props {
   className?: string;
   style?: React.CSSProperties;
   maxItems?: number;
+  /**
+   * Fired when the user pans or zooms the map. The callback receives the
+   * full config with updated `center` and `zoom`, mirroring the pattern used
+   * by other charts (e.g. DataTable). Hosts that want to persist the view
+   * (e.g. dashboards) can merge `center`/`zoom` back into their stored config.
+   */
+  onConfigChange?: (config: GeoChartConfig) => void;
 }
 
 // ─── Shared data processing (mirrors GeoChart.tsx) ──────────────────────────
@@ -125,12 +132,20 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
   className,
   style,
   maxItems,
+  onConfigChange,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef     = useRef<Scene | null>(null);
   const layerRef     = useRef<PointLayer | null>(null);
   const loadedRef    = useRef(false);
   const pendingRef   = useRef<typeof points | null>(null);
+
+  // Refs kept fresh so the scene-init effect (deps: []) can read the latest
+  // callback / config without re-creating the scene on every render.
+  const onConfigChangeRef = useRef(onConfigChange);
+  const configRef = useRef(config);
+  useEffect(() => { onConfigChangeRef.current = onConfigChange; }, [onConfigChange]);
+  useEffect(() => { configRef.current = config; }, [config]);
 
   const dark = isDarkTheme(theme);
   const tileProvider = config.tileProvider ?? (dark ? 'cartodb-dark' : 'cartodb-light');
@@ -183,6 +198,33 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
           if (bounds) scene.fitBounds(bounds);
         }
       }
+
+      // Emit view changes when a user gesture ends. 'dragend' and 'zoomend'
+      // fire once per interaction (unlike 'mapmove'/'zoomchange' which fire
+      // every frame). We skip events for the first tick after load so any
+      // programmatic moves (e.g. autoFit during initial render) don't trip
+      // a spurious emit.
+      let viewChangeArmed = false;
+      setTimeout(() => { viewChangeArmed = true; }, 0);
+      const emitViewChange = () => {
+        if (!viewChangeArmed) return;
+        const cb = onConfigChangeRef.current;
+        if (!cb) return;
+        // L7 returns center as { lng, lat } object; spec stores [lat, lng].
+        const c = scene.getCenter() as { lng: number; lat: number };
+        const z = scene.getZoom();
+        const nextCenter: [number, number] = [c.lat, c.lng];
+        const currentConfig = configRef.current;
+        const sameCenter =
+          !!currentConfig.center &&
+          Math.abs(currentConfig.center[0] - nextCenter[0]) < 1e-6 &&
+          Math.abs(currentConfig.center[1] - nextCenter[1]) < 1e-6;
+        const sameZoom = currentConfig.zoom !== undefined && Math.abs(currentConfig.zoom - z) < 1e-4;
+        if (sameCenter && sameZoom) return;
+        cb({ ...currentConfig, center: nextCenter, zoom: z });
+      };
+      scene.on('dragend', emitViewChange);
+      scene.on('zoomend', emitViewChange);
     });
 
     sceneRef.current = scene;

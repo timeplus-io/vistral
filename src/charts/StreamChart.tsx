@@ -339,6 +339,7 @@ export const StreamChart: React.FC<StreamChartProps> = ({
           className={className}
           style={style}
           maxItems={config.maxItems}
+          onConfigChange={onConfigChange as (config: GeoChartConfig) => void}
         />
       );
     }
