@@ -78,9 +78,12 @@ export function createGeoTooltip(
       if (idx < 0) continue;
       const raw = row[idx];
       const label = escape(item.name ?? item.field);
-      const value = escape(
-        item.format ? item.format(raw) : raw == null ? '' : String(raw),
-      );
+      const formatted = item.format
+        ? String(item.format(raw))
+        : raw == null
+          ? ''
+          : String(raw);
+      const value = escape(formatted);
       rows.push(
         `<tr><td style="opacity:0.7;padding-right:8px">${label}</td><td>${value}</td></tr>`,
       );

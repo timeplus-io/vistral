@@ -142,6 +142,7 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
   const pendingRef   = useRef<typeof points | null>(null);
   const tooltipRef    = useRef<GeoTooltipHandle | null>(null);
   const columnsRef    = useRef<ColumnDefinition[]>(dataSource.columns);
+  const themeRef      = useRef(theme);
 
   // Refs kept fresh so the scene-init effect (deps: []) can read the latest
   // callback / config without re-creating the scene on every render.
@@ -150,6 +151,7 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
   useEffect(() => { onConfigChangeRef.current = onConfigChange; }, [onConfigChange]);
   useEffect(() => { configRef.current = config; }, [config]);
   useEffect(() => { columnsRef.current = dataSource.columns; }, [dataSource.columns]);
+  useEffect(() => { themeRef.current = theme; }, [theme]);
 
   const dark = isDarkTheme(theme);
   const tileProvider = config.tileProvider ?? (dark ? 'cartodb-dark' : 'cartodb-light');
@@ -210,7 +212,7 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
       loadedRef.current = true;
 
       if (containerRef.current) {
-        tooltipRef.current = createGeoTooltip(containerRef.current, theme);
+        tooltipRef.current = createGeoTooltip(containerRef.current, themeRef.current);
       }
 
       // Hover wiring — disabled at attach time if tooltip config is absent.

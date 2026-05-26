@@ -568,6 +568,7 @@ const GeoChartCanvas: React.FC<GeoChartProps> = ({
     }
     setIsDragging(true);
     dragStart.current = { x: e.clientX, y: e.clientY, center: [...center] as [number, number] };
+    tooltipRef.current?.hide();
   }, [autoFitEnabled, center]);
 
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
