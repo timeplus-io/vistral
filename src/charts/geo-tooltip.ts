@@ -37,6 +37,8 @@ export function createGeoTooltip(
   node.style.display = 'none';
   node.style.whiteSpace = 'nowrap';
 
+  // Theme is captured at create time. Callers that switch themes at runtime
+  // must destroy() the handle and call createGeoTooltip() again.
   const resolved = resolveTheme(theme);
   const css = buildTooltipCss(resolved);
   for (const [k, v] of Object.entries(css)) {
@@ -52,7 +54,9 @@ export function createGeoTooltip(
     return s
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
   }
 
   function show(
