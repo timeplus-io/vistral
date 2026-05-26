@@ -17,6 +17,7 @@ import type {
   CoordinateSpec,
   AxesSpec,
   AxisChannelSpec,
+  AxisLabelSpec,
   TooltipSpec,
 } from '../types/spec';
 import { parseDateTime, getTimeMask } from '../utils';
@@ -173,6 +174,30 @@ function translateCoordinate(
 }
 
 /**
+ * Compose an axis label formatter from optional `format` and `maxLength`.
+ * Truncation runs after formatting and appends an ellipsis when applied.
+ */
+function composeLabelFormatter(
+  format: AxisLabelSpec['format'],
+  maxLength: number | undefined
+): (value: unknown) => string {
+  return (value: unknown) => {
+    let s: string;
+    if (typeof format === 'function') {
+      s = format(value);
+    } else if (typeof format === 'string') {
+      s = format;
+    } else {
+      s = value == null ? '' : String(value);
+    }
+    if (maxLength !== undefined && s.length > maxLength) {
+      return `${s.slice(0, maxLength)}...`;
+    }
+    return s;
+  };
+}
+
+/**
  * Translate an AxisChannelSpec to G2 axis channel format.
  */
 function translateAxisChannel(
@@ -207,11 +232,17 @@ function translateAxisChannel(
   result.labelFillOpacity = 1;
 
   if (axis.labels) {
-    if (axis.labels.format !== undefined) {
-      result.labelFormatter = axis.labels.format;
+    const { format, maxLength, rotate } = axis.labels;
+    if (maxLength === undefined) {
+      // Pass format through unchanged so G2 still treats string formats as time masks.
+      if (format !== undefined) {
+        result.labelFormatter = format;
+      }
+    } else {
+      result.labelFormatter = composeLabelFormatter(format, maxLength);
     }
-    if (axis.labels.rotate !== undefined) {
-      result.labelTransform = [{ type: 'rotate', angle: axis.labels.rotate }];
+    if (rotate !== undefined) {
+      result.labelTransform = [{ type: 'rotate', angle: rotate }];
     }
   }
 

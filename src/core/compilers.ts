@@ -16,6 +16,7 @@ import type {
   TransformSpec,
   TemporalSpec,
   LabelSpec,
+  AxisLabelSpec,
 } from '../types/spec';
 import type { VistralTheme } from '../types/theme';
 
@@ -36,6 +37,59 @@ function mapTemporal(
     mode: temporal.mode,
     field: temporal.field || defaultField,
     range: temporal.range,
+  };
+}
+
+function applyUnit(
+  s: string,
+  unit?: { position: 'left' | 'right'; value: string }
+): string {
+  if (!unit?.value) return s;
+  return unit.position === 'left' ? `${unit.value}${s}` : `${s}${unit.value}`;
+}
+
+/**
+ * Build an AxisLabelSpec from optional digits / unit / tickLabel.maxChar.
+ * Returns undefined when nothing is requested.
+ */
+function buildAxisLabels(opts: {
+  digits?: number;
+  unit?: { position: 'left' | 'right'; value: string };
+  tickLabel?: { maxChar: number };
+}): AxisLabelSpec | undefined {
+  const { digits, unit, tickLabel } = opts;
+  const hasUnit = !!unit?.value;
+  const hasDigits = digits !== undefined;
+  const hasMaxChar = !!tickLabel?.maxChar;
+  if (!hasUnit && !hasDigits && !hasMaxChar) return undefined;
+
+  const labels: AxisLabelSpec = {};
+  if (hasUnit || hasDigits) {
+    labels.format = (v: unknown) => {
+      const n = hasDigits ? Number(v).toFixed(digits) : String(v);
+      return applyUnit(n, unit);
+    };
+  }
+  if (hasMaxChar) {
+    labels.maxLength = tickLabel!.maxChar;
+  }
+  return labels;
+}
+
+/**
+ * Build a tooltip valueFormatter that applies digits and/or unit.
+ * Returns undefined when neither is configured.
+ */
+function buildValueFormatter(
+  digits: number | undefined,
+  unit?: { position: 'left' | 'right'; value: string }
+): ((v: unknown) => string) | undefined {
+  const hasUnit = !!unit?.value;
+  const hasDigits = digits !== undefined;
+  if (!hasUnit && !hasDigits) return undefined;
+  return (v: unknown) => {
+    const n = hasDigits ? Number(v).toFixed(digits) : String(v);
+    return applyUnit(n, unit);
   };
 }
 
@@ -101,9 +155,10 @@ export function compileTimeSeriesConfig(
   }
 
   // Tooltip — mark-level so G2's extractTooltip applies valueFormatter per datum
-  if (digits !== undefined) {
+  const valueFormatter = buildValueFormatter(digits, config.unit);
+  if (valueFormatter) {
     mark.tooltip = {
-      items: [{ field: yAxis, valueFormatter: (v: unknown) => Number(v).toFixed(digits) }],
+      items: [{ field: yAxis, valueFormatter }],
     } as any;
   }
 
@@ -172,7 +227,14 @@ export function compileTimeSeriesConfig(
       y: {
         title: config.yTitle || false,
         grid: gridY,
-        ...(digits !== undefined ? { labels: { format: (v: unknown) => Number(v).toFixed(digits) } } : {}),
+        ...((): { labels?: AxisLabelSpec } => {
+          const labels = buildAxisLabels({
+            digits,
+            unit: config.unit,
+            tickLabel: config.yTickLabel,
+          });
+          return labels ? { labels } : {};
+        })(),
       },
     },
     legend,
@@ -235,9 +297,10 @@ export function compileBarColumnConfig(
   }
 
   // Tooltip — mark-level so G2's extractTooltip applies valueFormatter per datum
-  if (digits !== undefined) {
+  const valueFormatter = buildValueFormatter(digits, config.unit);
+  if (valueFormatter) {
     mark.tooltip = {
-      items: [{ field: yAxis, valueFormatter: (v: unknown) => Number(v).toFixed(digits) }],
+      items: [{ field: yAxis, valueFormatter }],
     } as any;
   }
 
@@ -284,11 +347,25 @@ export function compileBarColumnConfig(
     ...(temporal ? { temporal } : {}),
     streaming: { maxItems: config.maxItems ?? DEFAULT_MAX_ITEMS },
     axes: {
-      x: { title: config.xTitle || false, grid: false },
+      x: {
+        title: config.xTitle || false,
+        grid: false,
+        ...((): { labels?: AxisLabelSpec } => {
+          const labels = buildAxisLabels({ tickLabel: config.xTickLabel });
+          return labels ? { labels } : {};
+        })(),
+      },
       y: {
         title: config.yTitle || false,
         grid: gridY,
-        ...(digits !== undefined ? { labels: { format: (v: unknown) => Number(v).toFixed(digits) } } : {}),
+        ...((): { labels?: AxisLabelSpec } => {
+          const labels = buildAxisLabels({
+            digits,
+            unit: config.unit,
+            tickLabel: config.yTickLabel,
+          });
+          return labels ? { labels } : {};
+        })(),
       },
     },
     legend,
