@@ -20,6 +20,7 @@ beforeEach(() => {
   // edge-clamping logic has something meaningful to clamp against.
   Object.defineProperty(container, 'getBoundingClientRect', {
     value: () => ({ left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0, toJSON: () => ({}) }),
+    configurable: true,
   });
   Object.defineProperty(container, 'clientWidth', { value: 800, configurable: true });
   Object.defineProperty(container, 'clientHeight', { value: 600, configurable: true });
@@ -98,6 +99,21 @@ describe('createGeoTooltip', () => {
     handle.show(ROW, COLUMNS, items, 790, 100);
     const left = parseFloat(node.style.left);
     expect(left + 200).toBeLessThanOrEqual(800);
+    handle.destroy();
+  });
+
+  it('positions tooltip inside container when cursor is near the bottom edge', () => {
+    const handle = createGeoTooltip(container, 'dark');
+    const items: GeoTooltipItem[] = [{ field: 'city' }];
+    // Pretend the tooltip is 200px tall once rendered.
+    handle.show(ROW, COLUMNS, items, 100, 590);
+    const node = container.querySelector<HTMLDivElement>('[data-vistral-geo-tooltip]')!;
+    Object.defineProperty(node, 'offsetWidth', { value: 80, configurable: true });
+    Object.defineProperty(node, 'offsetHeight', { value: 200, configurable: true });
+    // Re-position by calling show again now that offsetHeight is populated.
+    handle.show(ROW, COLUMNS, items, 100, 590);
+    const top = parseFloat(node.style.top);
+    expect(top + 200).toBeLessThanOrEqual(600);
     handle.destroy();
   });
 
