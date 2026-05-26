@@ -180,6 +180,53 @@ describe('compileTimeSeriesConfig', () => {
     expect(spec.marks[0].tooltip).toBeUndefined();
   });
 
+  it('should prefix y-axis labels with unit when unit.position is left', () => {
+    const spec = compileTimeSeriesConfig({
+      ...baseConfig,
+      unit: { position: 'left', value: '$' },
+    });
+    const yAxis = spec.axes?.y as { labels?: { format?: (v: unknown) => string } };
+    expect(yAxis.labels!.format!(42)).toBe('$42');
+  });
+
+  it('should suffix y-axis labels with unit when unit.position is right', () => {
+    const spec = compileTimeSeriesConfig({
+      ...baseConfig,
+      fractionDigits: 1,
+      unit: { position: 'right', value: '%' },
+    });
+    const yAxis = spec.axes?.y as { labels?: { format?: (v: unknown) => string } };
+    expect(yAxis.labels!.format!(42.56)).toBe('42.6%');
+  });
+
+  it('should include unit in mark tooltip valueFormatter', () => {
+    const spec = compileTimeSeriesConfig({
+      ...baseConfig,
+      fractionDigits: 2,
+      unit: { position: 'right', value: ' ms' },
+    });
+    const items = (spec.marks[0].tooltip as any)?.items;
+    expect(items[0].valueFormatter(3.14159)).toBe('3.14 ms');
+  });
+
+  it('should emit tooltip valueFormatter when only unit is set', () => {
+    const spec = compileTimeSeriesConfig({
+      ...baseConfig,
+      unit: { position: 'left', value: '$' },
+    });
+    const items = (spec.marks[0].tooltip as any)?.items;
+    expect(items[0].valueFormatter(42)).toBe('$42');
+  });
+
+  it('should set y-axis labels.maxLength from yTickLabel.maxChar', () => {
+    const spec = compileTimeSeriesConfig({
+      ...baseConfig,
+      yTickLabel: { maxChar: 4 },
+    });
+    const yAxis = spec.axes?.y as { labels?: { maxLength?: number } };
+    expect(yAxis.labels?.maxLength).toBe(4);
+  });
+
   it('should always set animate to false', () => {
     const spec = compileTimeSeriesConfig(baseConfig);
     expect(spec.animate).toBe(false);
@@ -333,6 +380,50 @@ describe('compileBarColumnConfig', () => {
   it('should not add mark tooltip when fractionDigits is not set', () => {
     const spec = compileBarColumnConfig(baseConfig);
     expect(spec.marks[0].tooltip).toBeUndefined();
+  });
+
+  it('should prefix y-axis labels with unit on bar/column charts', () => {
+    const spec = compileBarColumnConfig({
+      ...baseConfig,
+      fractionDigits: 0,
+      unit: { position: 'left', value: '$' },
+    });
+    const yAxis = spec.axes?.y as { labels?: { format?: (v: unknown) => string } };
+    expect(yAxis.labels!.format!(99.9)).toBe('$100');
+  });
+
+  it('should set y-axis labels.maxLength from yTickLabel.maxChar on bar/column', () => {
+    const spec = compileBarColumnConfig({
+      ...baseConfig,
+      yTickLabel: { maxChar: 6 },
+    });
+    const yAxis = spec.axes?.y as { labels?: { maxLength?: number } };
+    expect(yAxis.labels?.maxLength).toBe(6);
+  });
+
+  it('should set x-axis labels.maxLength from xTickLabel.maxChar on bar/column', () => {
+    const spec = compileBarColumnConfig({
+      ...baseConfig,
+      xTickLabel: { maxChar: 8 },
+    });
+    const xAxis = spec.axes?.x as { labels?: { maxLength?: number } };
+    expect(xAxis.labels?.maxLength).toBe(8);
+  });
+
+  it('should not set x-axis labels when no x-axis formatting is configured', () => {
+    const spec = compileBarColumnConfig(baseConfig);
+    const xAxis = spec.axes?.x as { labels?: unknown };
+    expect(xAxis.labels).toBeUndefined();
+  });
+
+  it('should include unit in bar/column mark tooltip valueFormatter', () => {
+    const spec = compileBarColumnConfig({
+      ...baseConfig,
+      fractionDigits: 1,
+      unit: { position: 'right', value: '%' },
+    });
+    const items = (spec.marks[0].tooltip as any)?.items;
+    expect(items[0].valueFormatter(9.99)).toBe('10.0%');
   });
 
   it('should always set animate to false', () => {

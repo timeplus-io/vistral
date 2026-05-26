@@ -131,6 +131,33 @@ describe('translateToG2Spec', () => {
     });
   });
 
+  it('should compose labelFormatter that truncates with ellipsis when maxLength is set', () => {
+    const spec: VistralSpec = {
+      axes: {
+        x: {
+          labels: { maxLength: 4 },
+        },
+        y: {
+          labels: {
+            format: (v: unknown) => `value-${v}`,
+            maxLength: 7,
+          },
+        },
+      },
+      marks: [{ type: 'interval' }],
+    };
+
+    const g2 = translateToG2Spec(spec);
+
+    expect(typeof g2.axis.x.labelFormatter).toBe('function');
+    expect(g2.axis.x.labelFormatter('verylongname')).toBe('very...');
+    expect(g2.axis.x.labelFormatter('abc')).toBe('abc');
+
+    expect(typeof g2.axis.y.labelFormatter).toBe('function');
+    expect(g2.axis.y.labelFormatter(42)).toBe('value-4...');
+    expect(g2.axis.y.labelFormatter(1)).toBe('value-1');
+  });
+
   it('should translate legend false', () => {
     const spec: VistralSpec = {
       legend: false,
