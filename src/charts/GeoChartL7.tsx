@@ -229,9 +229,10 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
         // L7 reports x/y relative to the canvas; translate to client coords
         // by adding the container's bounding rect origin so geo-tooltip can
         // do its own relative positioning.
-        const rect = containerRef.current?.getBoundingClientRect();
-        const clientX = (rect?.left ?? 0) + x;
-        const clientY = (rect?.top ?? 0) + y;
+        if (!containerRef.current) return;
+        const rect = containerRef.current.getBoundingClientRect();
+        const clientX = rect.left + x;
+        const clientY = rect.top + y;
         handle.show(row, columnsRef.current, tip.items, clientX, clientY);
       });
 
@@ -299,6 +300,15 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
     if (!loadedRef.current || !sceneRef.current) return;
     sceneRef.current.setMapStyle(buildRasterStyle(tileProvider) as unknown as string);
   }, [tileProvider]);
+
+  // Tooltip captures theme styling at create time; recreate when theme
+  // changes so the floating <div>'s CSS tokens stay in sync. Mirrors the
+  // pattern above for tileProvider/setMapStyle on theme change.
+  useEffect(() => {
+    if (!loadedRef.current || !containerRef.current) return;
+    tooltipRef.current?.destroy();
+    tooltipRef.current = createGeoTooltip(containerRef.current, theme);
+  }, [theme]);
 
   // ── Update data when points change ───────────────────────────────────────
   useEffect(() => {
