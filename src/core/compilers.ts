@@ -19,6 +19,7 @@ import type {
   AxisLabelSpec,
 } from '../types/spec';
 import type { VistralTheme } from '../types/theme';
+import { resolveTheme } from './theme-registry';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -38,6 +39,20 @@ function mapTemporal(
     field: temporal.field || defaultField,
     range: temporal.range,
   };
+}
+
+/**
+ * Override the theme's series palette with a per-chart `colors` array.
+ * Returns the original theme reference when no colors are provided so the
+ * registry's built-in dark/light identity is preserved (callers may rely on it).
+ */
+function withPaletteOverride(
+  theme: string | VistralTheme,
+  colors: string[] | undefined
+): string | VistralTheme {
+  if (!colors || colors.length === 0) return theme;
+  const base = resolveTheme(theme);
+  return { ...base, palette: colors };
 }
 
 function applyUnit(
@@ -238,7 +253,7 @@ export function compileTimeSeriesConfig(
       },
     },
     legend,
-    theme: theme,
+    theme: withPaletteOverride(theme, config.colors),
     animate: false,
   };
 
@@ -369,7 +384,7 @@ export function compileBarColumnConfig(
       },
     },
     legend,
-    theme: theme,
+    theme: withPaletteOverride(theme, config.colors),
     animate: false,
   };
 
