@@ -257,6 +257,18 @@ describe('compileTimeSeriesConfig', () => {
     expect(spec.theme).toBe('dark');
   });
 
+  it('should override theme palette when config.colors is provided', () => {
+    const colors = ['#ff0000', '#00ff00', '#0000ff'];
+    const spec = compileTimeSeriesConfig({ ...baseConfig, colors });
+    expect(typeof spec.theme).toBe('object');
+    expect((spec.theme as { palette?: string[] }).palette).toEqual(colors);
+  });
+
+  it('should preserve theme identity when config.colors is empty', () => {
+    const spec = compileTimeSeriesConfig({ ...baseConfig, colors: [] });
+    expect(spec.theme).toBe('dark');
+  });
+
   it('should set axes titles and gridlines', () => {
     const spec = compileTimeSeriesConfig({
       ...baseConfig,
@@ -433,6 +445,18 @@ describe('compileBarColumnConfig', () => {
 
   it('should set theme to dark', () => {
     const spec = compileBarColumnConfig(baseConfig);
+    expect(spec.theme).toBe('dark');
+  });
+
+  it('should override theme palette when config.colors is provided', () => {
+    const colors = ['#abcdef', '#123456'];
+    const spec = compileBarColumnConfig({ ...baseConfig, colors });
+    expect(typeof spec.theme).toBe('object');
+    expect((spec.theme as { palette?: string[] }).palette).toEqual(colors);
+  });
+
+  it('should preserve theme identity when config.colors is empty', () => {
+    const spec = compileBarColumnConfig({ ...baseConfig, colors: [] });
     expect(spec.theme).toBe('dark');
   });
 
