@@ -14,8 +14,7 @@ import type { GeoChartConfig, StreamDataSource } from '../types';
 import type { VistralTheme } from '../types/theme';
 import { DEFAULT_MAX_ITEMS } from '../types/spec';
 import { findColumnIndex, rowToArray, applyTemporalFilter } from '../utils';
-import { multiColorPalettes } from '../themes';
-import { isDarkTheme } from '../core/theme-registry';
+import { isDarkTheme, resolveSeriesPalette } from '../core/theme-registry';
 
 // ─── Tile style builders ────────────────────────────────────────────────────
 
@@ -60,6 +59,7 @@ export interface GeoChartL7Props {
 function useGeoPoints(
   dataSource: StreamDataSource,
   config: GeoChartConfig,
+  theme: string | VistralTheme | undefined,
   maxItems?: number
 ) {
   const latIndex  = findColumnIndex(dataSource.columns, config.latitude);
@@ -84,7 +84,7 @@ function useGeoPoints(
       });
     }
 
-    const palette = multiColorPalettes[0]?.values ?? ['#3B82F6'];
+    const palette = resolveSeriesPalette(theme, config.colors);
 
     // Size range
     let sizeMin = Infinity, sizeMax = -Infinity;
@@ -120,7 +120,7 @@ function useGeoPoints(
       })
       .filter(Boolean) as Array<{ lat: number; lng: number; color: string; size: number }>;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataSource, latIndex, lngIndex, colorIndex, sizeIndex, config]);
+  }, [dataSource, latIndex, lngIndex, colorIndex, sizeIndex, config, theme]);
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -152,7 +152,7 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
   const initCenter   = config.center ?? [0, 0]; // [lat, lng]
   const initZoom     = config.zoom ?? 2;
 
-  const points = useGeoPoints(dataSource, config, maxItems);
+  const points = useGeoPoints(dataSource, config, theme, maxItems);
 
   // ── Scene initialisation (once on mount) ─────────────────────────────────
   useEffect(() => {

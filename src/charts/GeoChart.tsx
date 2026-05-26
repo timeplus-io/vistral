@@ -12,8 +12,7 @@ import type { GeoChartConfig, StreamDataSource, ColumnDefinition } from '../type
 import type { VistralTheme } from '../types/theme';
 import { DEFAULT_MAX_ITEMS } from '../types/spec';
 import { findColumnIndex, rowToArray, applyTemporalFilter } from '../utils';
-import { multiColorPalettes } from '../themes';
-import { isDarkTheme } from '../core/theme-registry';
+import { isDarkTheme, resolveSeriesPalette } from '../core/theme-registry';
 
 export interface GeoChartProps {
   /** Chart configuration */
@@ -351,8 +350,8 @@ const GeoChartCanvas: React.FC<GeoChartProps> = ({
       });
     }
 
-    // Get color palette
-    const palette = multiColorPalettes[0]?.values || ['#3B82F6'];
+    // Get color palette: per-chart `colors` → theme.palette → DEFAULT_PALETTE
+    const palette = resolveSeriesPalette(theme, config.colors);
 
     // Calculate size range if needed
     let sizeMin = Infinity;
@@ -394,7 +393,7 @@ const GeoChartCanvas: React.FC<GeoChartProps> = ({
     });
 
     return result;
-  }, [dataSource, latIndex, lngIndex, colorIndex, sizeIndex, config]);
+  }, [dataSource, latIndex, lngIndex, colorIndex, sizeIndex, config, theme]);
 
   // Auto-fit functionality
   useEffect(() => {

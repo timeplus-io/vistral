@@ -123,6 +123,26 @@ export function buildG2ThemeObject(theme: VistralTheme): Record<string, unknown>
 }
 
 /**
+ * Resolve the categorical series palette using the same precedence as
+ * `buildG2ThemeObject` so non-G2 renderers (e.g. canvas / L7 geo charts)
+ * stay visually consistent with the G2-backed charts.
+ *
+ * Precedence:
+ *   1. per-chart `colors` (if non-empty)
+ *   2. resolved `theme.palette` (if non-empty)
+ *   3. DEFAULT_PALETTE.values (Timeplus default)
+ */
+export function resolveSeriesPalette(
+  theme: string | VistralTheme | undefined,
+  colors?: string[]
+): string[] {
+  if (colors && colors.length > 0) return colors;
+  const resolved = resolveTheme(theme);
+  if (resolved.palette && resolved.palette.length > 0) return resolved.palette;
+  return DEFAULT_PALETTE.values;
+}
+
+/**
  * Returns true if the theme resolves to dark mode.
  * - undefined or string 'dark' → true
  * - string 'light' → false
