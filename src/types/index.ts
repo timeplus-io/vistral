@@ -250,6 +250,21 @@ export interface OHLCConfig extends ChartConfigBase {
   bearishColor?: string;
 }
 
+// Geo Chart Tooltip Configuration
+export interface GeoTooltipItem {
+  /** Column name to read from the row. */
+  field: string;
+  /** Display label. Defaults to `field`. */
+  name?: string;
+  /** Optional value formatter. Receives the raw cell value, returns a display string. */
+  format?: (value: unknown) => string;
+}
+
+export interface GeoTooltipConfig {
+  /** Columns to show on hover, in order. When omitted or empty, the tooltip is disabled. */
+  items?: GeoTooltipItem[];
+}
+
 // Geo/Map Chart Configuration
 export interface GeoChartConfig extends ChartConfigBase {
   chartType: 'geo';
@@ -293,6 +308,11 @@ export interface GeoChartConfig extends ChartConfigBase {
    * Free tile providers (cartodb-dark, cartodb-light, openstreetmap) work without a token.
    */
   mapboxToken?: string;
+  /**
+   * Hover tooltip configuration. Omit or set to `false` to disable.
+   * When `items` is omitted or empty, the tooltip is disabled.
+   */
+  tooltip?: GeoTooltipConfig | false;
 }
 
 // Markdown Chart Configuration

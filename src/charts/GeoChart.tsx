@@ -8,6 +8,7 @@
 
 import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { GeoChartL7 } from './GeoChartL7';
+import { createGeoTooltip, type GeoTooltipHandle } from './geo-tooltip';
 import type { GeoChartConfig, StreamDataSource, ColumnDefinition } from '../types';
 import type { VistralTheme } from '../types/theme';
 import { DEFAULT_MAX_ITEMS } from '../types/spec';
@@ -276,6 +277,7 @@ const GeoChartCanvas: React.FC<GeoChartProps> = ({
   const [autoFitEnabled, setAutoFitEnabled] = useState(configRaw.autoFit === true);
   const dragStart = useRef<{ x: number; y: number; center: [number, number] } | null>(null);
   const lastAutoFitRef = useRef<{ center: [number, number]; zoom: number } | null>(null);
+  const tooltipRef = useRef<GeoTooltipHandle | null>(null);
 
   // Handle resize
   useEffect(() => {
@@ -295,6 +297,17 @@ const GeoChartCanvas: React.FC<GeoChartProps> = ({
     resizeObserver.observe(container);
     return () => resizeObserver.disconnect();
   }, []);
+
+  // Tooltip lifetime: create once on mount, destroy on unmount.
+  // Re-create when theme changes so the cached CSS tokens stay in sync.
+  useEffect(() => {
+    if (!containerRef.current) return;
+    tooltipRef.current = createGeoTooltip(containerRef.current, theme);
+    return () => {
+      tooltipRef.current?.destroy();
+      tooltipRef.current = null;
+    };
+  }, [theme]);
 
   // Merge with defaults
   const defaults = getGeoChartDefaults(dataSource.columns);
@@ -555,28 +568,60 @@ const GeoChartCanvas: React.FC<GeoChartProps> = ({
     }
     setIsDragging(true);
     dragStart.current = { x: e.clientX, y: e.clientY, center: [...center] as [number, number] };
+    tooltipRef.current?.hide();
   }, [autoFitEnabled, center]);
 
   const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    if (!isDragging || !dragStart.current) return;
+    if (isDragging && dragStart.current) {
+      const dx = e.clientX - dragStart.current.x;
+      const dy = e.clientY - dragStart.current.y;
+      const scale = Math.pow(2, zoom) * 256;
+      const lngDelta = (-dx / scale) * 360;
+      const latDelta = (dy / scale) * 180;
+      setCenter([
+        Math.max(-85, Math.min(85, dragStart.current.center[0] + latDelta)),
+        dragStart.current.center[1] + lngDelta,
+      ]);
+      return;
+    }
 
-    const dx = e.clientX - dragStart.current.x;
-    const dy = e.clientY - dragStart.current.y;
+    // Hit-test for tooltip
+    const handle = tooltipRef.current;
+    if (!handle) return;
+    const tip = config.tooltip;
+    if (!tip || !tip.items || tip.items.length === 0) { handle.hide(); return; }
+    const canvas = canvasRef.current;
+    if (!canvas) return;
 
-    // Convert pixel delta to lat/lng delta
-    const scale = Math.pow(2, zoom) * 256;
-    const lngDelta = (-dx / scale) * 360;
-    const latDelta = (dy / scale) * 180;
+    const rect = canvas.getBoundingClientRect();
+    const localX = e.clientX - rect.left;
+    const localY = e.clientY - rect.top;
 
-    setCenter([
-      Math.max(-85, Math.min(85, dragStart.current.center[0] + latDelta)),
-      dragStart.current.center[1] + lngDelta,
-    ]);
-  }, [isDragging, zoom]);
+    // First hit wins. Iterate in reverse so the most recently rendered
+    // point (drawn on top) is preferred when stacks overlap.
+    for (let i = points.length - 1; i >= 0; i--) {
+      const p = points[i];
+      const pos = latLngToPixel(p.lat, p.lng, center, zoom, dimensions.width, dimensions.height);
+      const r = p.size ?? 6;
+      const dx = pos.x - localX;
+      const dy = pos.y - localY;
+      if (dx * dx + dy * dy <= r * r) {
+        handle.show(p.row, dataSource.columns, tip.items, e.clientX, e.clientY);
+        return;
+      }
+    }
+    handle.hide();
+  }, [isDragging, zoom, center, dimensions, points, config.tooltip, dataSource.columns]);
 
   const handleMouseUp = useCallback(() => {
     setIsDragging(false);
     dragStart.current = null;
+  }, []);
+
+  const handleMouseLeave = useCallback(() => {
+    setIsDragging(false);
+    dragStart.current = null;
+    tooltipRef.current?.hide();
   }, []);
 
   const handleWheel = useCallback((e: React.WheelEvent) => {
@@ -642,7 +687,7 @@ const GeoChartCanvas: React.FC<GeoChartProps> = ({
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
+        onMouseLeave={handleMouseLeave}
         onWheel={handleWheel}
       />
 

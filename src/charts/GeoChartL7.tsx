@@ -10,7 +10,8 @@ import React, { useEffect, useRef, useMemo } from 'react';
 import { Scene, PointLayer } from '@antv/l7';
 import { MapLibre as L7Map } from '@antv/l7-maps';
 
-import type { GeoChartConfig, StreamDataSource } from '../types';
+import type { GeoChartConfig, StreamDataSource, ColumnDefinition } from '../types';
+import { createGeoTooltip, type GeoTooltipHandle } from './geo-tooltip';
 import type { VistralTheme } from '../types/theme';
 import { DEFAULT_MAX_ITEMS } from '../types/spec';
 import { findColumnIndex, rowToArray, applyTemporalFilter } from '../utils';
@@ -116,9 +117,9 @@ function useGeoPoints(
           }
         }
 
-        return { lat, lng, color, size };
+        return { lat, lng, color, size, row: r };
       })
-      .filter(Boolean) as Array<{ lat: number; lng: number; color: string; size: number }>;
+      .filter(Boolean) as Array<{ lat: number; lng: number; color: string; size: number; row: unknown[] }>;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataSource, latIndex, lngIndex, colorIndex, sizeIndex, config, theme]);
 }
@@ -139,6 +140,9 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
   const layerRef     = useRef<PointLayer | null>(null);
   const loadedRef    = useRef(false);
   const pendingRef   = useRef<typeof points | null>(null);
+  const tooltipRef    = useRef<GeoTooltipHandle | null>(null);
+  const columnsRef    = useRef<ColumnDefinition[]>(dataSource.columns);
+  const themeRef      = useRef(theme);
 
   // Refs kept fresh so the scene-init effect (deps: []) can read the latest
   // callback / config without re-creating the scene on every render.
@@ -146,6 +150,8 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
   const configRef = useRef(config);
   useEffect(() => { onConfigChangeRef.current = onConfigChange; }, [onConfigChange]);
   useEffect(() => { configRef.current = config; }, [config]);
+  useEffect(() => { columnsRef.current = dataSource.columns; }, [dataSource.columns]);
+  useEffect(() => { themeRef.current = theme; }, [theme]);
 
   const dark = isDarkTheme(theme);
   const tileProvider = config.tileProvider ?? (dark ? 'cartodb-dark' : 'cartodb-light');
@@ -205,6 +211,37 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
       layerRef.current = layer;
       loadedRef.current = true;
 
+      if (containerRef.current) {
+        tooltipRef.current = createGeoTooltip(containerRef.current, themeRef.current);
+      }
+
+      // Hover wiring — disabled at attach time if tooltip config is absent.
+      // We always subscribe so runtime toggles of `config.tooltip` work without
+      // re-creating the scene; the handler itself checks the live config.
+      layer.on('mousemove', (event: { x?: number; y?: number; feature?: { __row?: unknown[] } } | undefined) => {
+        const handle = tooltipRef.current;
+        const cfg = configRef.current;
+        if (!handle || !event || !event.feature) return;
+        const tip = cfg.tooltip;
+        if (!tip || !tip.items || tip.items.length === 0) { handle.hide(); return; }
+        const row = event.feature.__row;
+        if (!row) { handle.hide(); return; }
+        const x = typeof event.x === 'number' ? event.x : 0;
+        const y = typeof event.y === 'number' ? event.y : 0;
+        // L7 reports x/y relative to the canvas; translate to client coords
+        // by adding the container's bounding rect origin so geo-tooltip can
+        // do its own relative positioning.
+        if (!containerRef.current) return;
+        const rect = containerRef.current.getBoundingClientRect();
+        const clientX = rect.left + x;
+        const clientY = rect.top + y;
+        handle.show(row, columnsRef.current, tip.items, clientX, clientY);
+      });
+
+      layer.on('mouseout', () => {
+        tooltipRef.current?.hide();
+      });
+
       // Apply any data that arrived before the scene was ready
       if (pendingRef.current !== null) {
         const pending = pendingRef.current;
@@ -253,6 +290,8 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
       loadedRef.current = false;
       sceneRef.current = null;
       layerRef.current = null;
+      tooltipRef.current?.destroy();
+      tooltipRef.current = null;
       scene.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -263,6 +302,15 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
     if (!loadedRef.current || !sceneRef.current) return;
     sceneRef.current.setMapStyle(buildRasterStyle(tileProvider) as unknown as string);
   }, [tileProvider]);
+
+  // Tooltip captures theme styling at create time; recreate when theme
+  // changes so the floating <div>'s CSS tokens stay in sync. Mirrors the
+  // pattern above for tileProvider/setMapStyle on theme change.
+  useEffect(() => {
+    if (!loadedRef.current || !containerRef.current) return;
+    tooltipRef.current?.destroy();
+    tooltipRef.current = createGeoTooltip(containerRef.current, theme);
+  }, [theme]);
 
   // ── Update data when points change ───────────────────────────────────────
   useEffect(() => {
@@ -316,11 +364,13 @@ function computeBounds(points: Array<{ lat: number; lng: number }>): [[number, n
 
 function applyPoints(
   layer: PointLayer,
-  points: Array<{ lat: number; lng: number; color: string; size: number }>,
+  points: Array<{ lat: number; lng: number; color: string; size: number; row: unknown[] }>,
   config: GeoChartConfig
 ) {
   layer.setData(
-    points.map((p) => ({ lng: p.lng, lat: p.lat, color: p.color, size: p.size })),
+    // __row is echoed back on L7 feature events; consumers read it
+    // off the feature to look up the original row.
+    points.map((p) => ({ lng: p.lng, lat: p.lat, color: p.color, size: p.size, __row: p.row })) as unknown as Record<string, unknown>[],
     { parser: { type: 'json', x: 'lng', y: 'lat' } }
   );
 

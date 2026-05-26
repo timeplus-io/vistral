@@ -42,6 +42,8 @@ export type {
   TableConfig,
   OHLCConfig,
   GeoChartConfig,
+  GeoTooltipConfig,
+  GeoTooltipItem,
   MarkdownConfig,
   ChartConfig,
   ColorPalette,
