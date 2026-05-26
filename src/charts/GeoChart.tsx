@@ -610,7 +610,7 @@ const GeoChartCanvas: React.FC<GeoChartProps> = ({
       }
     }
     handle.hide();
-  }, [isDragging, zoom, center, dimensions, points, config, dataSource.columns]);
+  }, [isDragging, zoom, center, dimensions, points, config.tooltip, dataSource.columns]);
 
   const handleMouseUp = useCallback(() => {
     setIsDragging(false);
