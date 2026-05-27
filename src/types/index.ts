@@ -277,6 +277,8 @@ export interface GeoChartConfig extends ChartConfigBase {
   /** Size configuration for points */
   size?: {
     key?: string;
+    /** Fixed point size in pixels, used when `key` is not set. Defaults to 6. */
+    value?: number;
     min?: number;
     max?: number;
   };

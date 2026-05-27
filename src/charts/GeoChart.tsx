@@ -391,7 +391,7 @@ const GeoChartCanvas: React.FC<GeoChartProps> = ({
         color = getCategoryColor(colorVal, colorValues, palette);
       }
 
-      let size = 6;
+      let size = config.size?.value ?? 6;
       if (sizeIndex >= 0) {
         const sizeVal = Number(arr[sizeIndex]);
         if (!isNaN(sizeVal) && sizeMax > sizeMin) {

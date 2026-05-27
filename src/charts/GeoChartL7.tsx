@@ -108,7 +108,7 @@ function useGeoPoints(
           color = palette[idx % palette.length];
         }
 
-        let size = 6;
+        let size = config.size?.value ?? 6;
         if (sizeIndex >= 0) {
           const v = Number(r[sizeIndex]);
           if (!isNaN(v) && sizeMax > sizeMin) {
@@ -203,7 +203,7 @@ export const GeoChartL7: React.FC<GeoChartL7Props> = ({
       layer
         .source([], { parser: { type: 'json', x: 'lng', y: 'lat' } })
         .shape('circle')
-        .size(6)
+        .size(config.size?.value ?? 6)
         .color(config.pointColor ?? '#3B82F6')
         .style({ opacity: config.pointOpacity ?? 0.8 });
 
@@ -384,7 +384,7 @@ function applyPoints(
   if (config.size?.key) {
     layer.size('size');
   } else {
-    layer.size(6);
+    layer.size(config.size?.value ?? 6);
   }
 
   layer.style({ opacity: config.pointOpacity ?? 0.8 });
