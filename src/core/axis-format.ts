@@ -148,6 +148,21 @@ export function inferStep(sorted: number[]): number {
 }
 
 /**
+ * True when every timestamp sits on a grid of `step` starting at the first
+ * one. Raw event times with uneven gaps are not on a grid.
+ */
+export function isOnGrid(sorted: number[], step: number): boolean {
+  if (sorted.length < 2) return true;
+  if (!(step > 0)) return false;
+  const first = sorted[0];
+  for (const t of sorted) {
+    const k = (t - first) / step;
+    if (Math.abs(k - Math.round(k)) > 1e-6) return false;
+  }
+  return true;
+}
+
+/**
  * Fill the gaps between `sorted` timestamps with buckets of `step`, so empty
  * periods take up space on the axis. Falls back to the input when the series
  * is irregular or the result would be too large.
@@ -158,11 +173,7 @@ export function fillBuckets(sorted: number[], step: number, maxBuckets = 1000): 
   const last = sorted[sorted.length - 1];
   const n = Math.round((last - first) / step) + 1;
   if (n > maxBuckets) return sorted;
-  // Only fill when every timestamp sits on the grid
-  for (const t of sorted) {
-    const k = (t - first) / step;
-    if (Math.abs(k - Math.round(k)) > 1e-6) return sorted;
-  }
+  if (!isOnGrid(sorted, step)) return sorted;
   const out: number[] = [];
   for (let i = 0; i < n; i++) out.push(first + i * step);
   return out;
@@ -179,8 +190,13 @@ const LABEL_INTERVALS = [
 ];
 
 /**
- * Choose the label interval: a round duration that is a multiple of the
- * bucket step and gives at most `maxLabels` labels over the domain.
+ * Choose the label interval: a round duration that gives at most `maxLabels`
+ * labels over the domain.
+ *
+ * An interval that lines up with the bucket step is preferred (30-minute
+ * labels for 6-minute buckets), as long as it fits inside the span. Steps
+ * such as 7 minutes only line up with multi-day intervals, so for those the
+ * interval is chosen from the span alone.
  */
 export function pickLabelInterval(buckets: number[], step: number, maxLabels = 8): number {
   if (buckets.length === 0) return step || MINUTE;
@@ -188,12 +204,21 @@ export function pickLabelInterval(buckets: number[], step: number, maxLabels = 8
   for (const iv of LABEL_INTERVALS) {
     if (step > 0 && iv < step) continue;
     if (step > 0 && iv % step !== 0 && step % iv !== 0) continue;
+    if (iv > span) break;
+    if (span / iv <= maxLabels) return iv;
+  }
+  for (const iv of LABEL_INTERVALS) {
+    if (step > 0 && iv < step) continue;
     if (span / iv <= maxLabels) return iv;
   }
   return Math.max(step, LABEL_INTERVALS[LABEL_INTERVALS.length - 1]);
 }
 
-/** Which buckets get a label: those on a round boundary of `interval`. */
+/**
+ * Which buckets get a label: those on a round boundary of `interval`. When
+ * the grid rarely or never meets those boundaries, an evenly spaced subset is
+ * labelled instead.
+ */
 export function labelledBuckets(buckets: number[], interval: number): Set<number> {
   const out = new Set<number>();
   const tzOffset = (t: number) => new Date(t).getTimezoneOffset() * MINUTE;
@@ -201,8 +226,8 @@ export function labelledBuckets(buckets: number[], interval: number): Set<number
     const local = t - tzOffset(t);
     if (local % interval === 0) out.add(t);
   }
-  // Very irregular grids: fall back to an evenly spaced subset
-  if (out.size < 2 && buckets.length > 0) {
+  const expected = buckets.length > 0 ? (buckets[buckets.length - 1] - buckets[0]) / interval : 0;
+  if (out.size < Math.max(2, expected / 2) && buckets.length > 0) {
     out.clear();
     const every = Math.max(1, Math.ceil(buckets.length / 8));
     buckets.forEach((t, i) => {
@@ -210,6 +235,25 @@ export function labelledBuckets(buckets: number[], interval: number): Set<number
     });
   }
   return out;
+}
+
+/**
+ * The interval to format labels with, given the buckets that are labelled.
+ * `formatTimeTick` drops the time of day for intervals of a day or more and
+ * the seconds for intervals of a minute or more, which is only right when the
+ * labelled buckets sit on those boundaries.
+ */
+export function labelFormatInterval(labelled: number[], interval: number): number {
+  let wholeMinutes = true;
+  let midnights = true;
+  for (const t of labelled) {
+    const d = new Date(t);
+    if (d.getSeconds() !== 0 || d.getMilliseconds() !== 0) wholeMinutes = false;
+    if (d.getHours() !== 0 || d.getMinutes() !== 0) midnights = false;
+  }
+  if (!wholeMinutes) return Math.min(interval, 1000);
+  if (!midnights) return Math.min(interval, HOUR);
+  return interval;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
