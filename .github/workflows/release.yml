@@ -1,0 +1,61 @@
+name: Release to npm
+
+# Publishes @timeplus/vistral when a version tag is pushed:
+#   1. bump "version" in package.json and merge to main
+#   2. git tag v<version> && git push origin v<version>
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+          cache: npm
+
+      - name: Check tag matches package.json version
+        run: |
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $PKG_VERSION"
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - name: Test
+        run: npx vitest run -c vitest.verify.config.ts
+
+      # Pre-release versions (e.g. 0.3.0-beta.1) go to the "next" dist-tag so
+      # they do not become "latest".
+      - name: Pick dist-tag
+        id: dist_tag
+        run: |
+          case "$GITHUB_REF_NAME" in
+            *-*) echo "tag=next" >> "$GITHUB_OUTPUT" ;;
+            *)   echo "tag=latest" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      # "prepublishOnly" runs "npm run build" before the package is packed.
+      - name: Publish
+        run: npm publish --access public --provenance --tag ${{ steps.dist_tag.outputs.tag }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
