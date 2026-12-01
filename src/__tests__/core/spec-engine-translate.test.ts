@@ -131,7 +131,7 @@ describe('translateToG2Spec', () => {
     });
   });
 
-  it('should compose labelFormatter that truncates with ellipsis when maxLength is set', () => {
+  it('should compose labelFormatter that truncates in the middle when maxLength is set', () => {
     const spec: VistralSpec = {
       axes: {
         x: {
@@ -150,11 +150,12 @@ describe('translateToG2Spec', () => {
     const g2 = translateToG2Spec(spec);
 
     expect(typeof g2.axis.x.labelFormatter).toBe('function');
-    expect(g2.axis.x.labelFormatter('verylongname')).toBe('very...');
+    // Middle truncation keeps both ends, so names sharing a long prefix stay distinct
+    expect(g2.axis.x.labelFormatter('verylongname')).toBe('ve…e');
     expect(g2.axis.x.labelFormatter('abc')).toBe('abc');
 
     expect(typeof g2.axis.y.labelFormatter).toBe('function');
-    expect(g2.axis.y.labelFormatter(42)).toBe('value-4...');
+    expect(g2.axis.y.labelFormatter(42)).toBe('val…-42');
     expect(g2.axis.y.labelFormatter(1)).toBe('value-1');
   });
 

@@ -161,10 +161,23 @@ describe('compileTimeSeriesConfig', () => {
     expect(yAxis.labels!.format!(42.567)).toBe('42.6');
   });
 
-  it('should not add y-axis label formatter when fractionDigits is not set', () => {
+  it('should always add a y-axis formatter and nice tick method', () => {
     const spec = compileTimeSeriesConfig(baseConfig);
-    const yAxis = spec.axes?.y as { labels?: unknown };
-    expect(yAxis.labels).toBeUndefined();
+    const yAxis = spec.axes?.y as { labels?: { format?: (v: unknown) => string } };
+    expect(typeof yAxis.labels?.format).toBe('function');
+    const tickMethod = (spec.scales?.y as any).tickMethod;
+    expect(tickMethod(0, 20000000, 5)).toEqual([0, 5000000, 10000000, 15000000, 20000000]);
+    // Labels follow the tick step and shorten large values
+    expect(yAxis.labels!.format!(15000000)).toBe('15M');
+    expect(yAxis.labels!.format!(5000000)).toBe('5M');
+  });
+
+  it('should use the tick step, not fractionDigits, for y-axis label precision', () => {
+    const spec = compileTimeSeriesConfig({ ...baseConfig, fractionDigits: 2 });
+    const yAxis = spec.axes?.y as { labels?: { format?: (v: unknown) => string } };
+    const ticks = (spec.scales?.y as any).tickMethod(0, 100, 5);
+    expect(ticks).toEqual([0, 20, 40, 60, 80, 100]);
+    expect(ticks.map((t: number) => yAxis.labels!.format!(t))).toEqual(['0', '20', '40', '60', '80', '100']);
   });
 
   it('should add mark-level tooltip valueFormatter when fractionDigits is set', () => {
@@ -375,10 +388,39 @@ describe('compileBarColumnConfig', () => {
     expect(yAxis.labels!.format!(99.9)).toBe('100');
   });
 
-  it('should not add y-axis label formatter when fractionDigits is not set', () => {
+  it('should always add a y-axis formatter when fractionDigits is not set', () => {
     const spec = compileBarColumnConfig(baseConfig);
-    const yAxis = spec.axes?.y as { labels?: unknown };
-    expect(yAxis.labels).toBeUndefined();
+    const yAxis = spec.axes?.y as { labels?: { format?: (v: unknown) => string } };
+    expect(typeof yAxis.labels?.format).toBe('function');
+  });
+
+  it('should only produce whole-number ticks for count axes (fractionDigits 0)', () => {
+    const spec = compileBarColumnConfig({ ...baseConfig, fractionDigits: 0 });
+    const yAxis = spec.axes?.y as { labels?: { format?: (v: unknown) => string } };
+    const ticks = (spec.scales?.y as any).tickMethod(0, 1, 5);
+    // Previously G2 produced 0, 0.2 ... 1 which rendered as "0,0,0,1,1,1"
+    expect(ticks).toEqual([0, 1]);
+    const labels = (spec.scales?.y as any).tickMethod(0, 2, 5).map((t: number) => yAxis.labels!.format!(t));
+    expect(labels).toEqual(['0', '1', '2']);
+  });
+
+  it('should place single-series bar labels outside the bar end', () => {
+    const spec = compileBarColumnConfig({ ...baseConfig, chartType: 'bar', dataLabel: true });
+    expect(spec.marks[0].labels?.[0]).toMatchObject({ position: 'right' });
+    const col = compileBarColumnConfig({ ...baseConfig, chartType: 'column', dataLabel: true });
+    expect(col.marks[0].labels?.[0]).toMatchObject({ position: 'top' });
+  });
+
+  it('should keep stacked segment labels inside and hide them when they do not fit', () => {
+    const spec = compileBarColumnConfig({
+      ...baseConfig,
+      color: 'series',
+      groupType: 'stack',
+      dataLabel: true,
+    });
+    const label = spec.marks[0].labels?.[0] as any;
+    expect(label.position).toBe('inside');
+    expect(label.transform).toEqual([{ type: 'overflowHide' }, { type: 'contrastReverse' }]);
   });
 
   it('should add mark-level tooltip valueFormatter when fractionDigits is set', () => {

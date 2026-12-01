@@ -146,6 +146,26 @@ export const multiColorPalettes: ColorPalette[] = [
     ],
   },
   {
+    // Tableau 10 (d3.schemeTableau10). Ten well separated, medium-saturation
+    // hues, for charts with many categorical series: in the first eight colors
+    // no two are closer than about 19 ΔE (CAM02-UCS), against about 10 for "Dawn".
+    label: 'Classic',
+    keyColor: 0,
+    keyColorValue: '#4E79A7',
+    values: [
+      '#4E79A7', // blue
+      '#F28E2B', // orange
+      '#E15759', // red
+      '#76B7B2', // teal
+      '#59A14F', // green
+      '#EDC948', // yellow
+      '#B07AA1', // purple
+      '#FF9DA7', // pink
+      '#9C755F', // brown
+      '#BAB0AC', // gray
+    ],
+  },
+  {
     label: 'Dawn',
     keyColor: 0,
     keyColorValue: '#EC4899',
