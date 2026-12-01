@@ -1,8 +1,8 @@
 name: Release to npm
 
-# Publishes @timeplus/vistral when a version tag is pushed:
-#   1. bump "version" in package.json and merge to main
-#   2. git tag v<version> && git push origin v<version>
+# Publishes @timeplus/vistral when a version tag is pushed. The version comes
+# from the tag, so package.json does not need a bump:
+#   git tag v0.2.4 && git push origin v0.2.4
 on:
   push:
     tags:
@@ -28,14 +28,10 @@ jobs:
           registry-url: https://registry.npmjs.org
           cache: npm
 
-      - name: Check tag matches package.json version
-        run: |
-          PKG_VERSION="$(node -p "require('./package.json').version")"
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $PKG_VERSION"
-            exit 1
-          fi
+      # The tag is the source of truth for the published version. This only
+      # changes package.json in the CI checkout; nothing is committed back.
+      - name: Set version from tag
+        run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
 
       - run: npm ci
 
