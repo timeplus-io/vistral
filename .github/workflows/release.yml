@@ -33,7 +33,9 @@ jobs:
       - name: Set version from tag
         run: npm version "${GITHUB_REF_NAME#v}" --no-git-tag-version --allow-same-version
 
-      - run: npm ci
+      # vite-plugin-singlefile asks for rollup 4 as a peer while the library
+      # builds with rollup 3, so a strict install fails.
+      - run: npm ci --legacy-peer-deps
 
       - run: npm run typecheck
 
