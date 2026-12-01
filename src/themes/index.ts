@@ -131,6 +131,27 @@ export const singleColorPalettes: ColorPalette[] = [
 // Multi-color palettes for categorical data
 export const multiColorPalettes: ColorPalette[] = [
   {
+    // Tableau 10 (d3.schemeTableau10). Ten well separated, medium-saturation
+    // hues ordered so neighbouring series differ in hue first, then lightness.
+    // The default for categorical series: in the first eight colors no two are
+    // closer than about 19 ΔE (CAM02-UCS), against about 10 for "Dawn".
+    label: 'Classic',
+    keyColor: 0,
+    keyColorValue: '#4E79A7',
+    values: [
+      '#4E79A7', // blue
+      '#F28E2B', // orange
+      '#E15759', // red
+      '#76B7B2', // teal
+      '#59A14F', // green
+      '#EDC948', // yellow
+      '#B07AA1', // purple
+      '#FF9DA7', // pink
+      '#9C755F', // brown
+      '#BAB0AC', // gray
+    ],
+  },
+  {
     label: 'Timeplus',
     keyColor: 0,
     keyColorValue: '#FF73B6',
@@ -236,7 +257,7 @@ export const multiColorPalettes: ColorPalette[] = [
 export const allPalettes: ColorPalette[] = [...multiColorPalettes, ...singleColorPalettes];
 
 // Default palette
-export const DEFAULT_PALETTE = multiColorPalettes[0];
+export const DEFAULT_PALETTE = multiColorPalettes[0]; // Classic
 
 /**
  * Find a color palette by its values array

@@ -576,7 +576,7 @@ import {
 } from '@timeplus/vistral';
 
 // Multi-color palettes for categorical data
-// Available: 'Timeplus', 'Dawn', 'Morning', 'Midnight', 'Ocean', 'Sunset'
+// Available: 'Classic' (default, Tableau 10), 'Timeplus', 'Dawn', 'Morning', 'Midnight', 'Ocean', 'Sunset'
 
 // Single-color palettes for sequential data
 // Available: 'red', 'pink', 'purple', 'blue', 'green', 'orange', 'yellow', 'cyan', 'gray'

@@ -20,6 +20,7 @@ import type {
 } from '../types/spec';
 import type { VistralTheme } from '../types/theme';
 import { resolveTheme } from './theme-registry';
+import { formatTickNumber, makeNiceTickMethod, type TickState } from './axis-format';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -89,6 +90,39 @@ function buildAxisLabels(opts: {
     labels.maxLength = tickLabel!.maxChar;
   }
   return labels;
+}
+
+/**
+ * Value-axis labels and ticks.
+ *
+ * Ticks come from a nice 1/2/5 step (whole numbers only when the chart shows
+ * whole numbers), and each label uses as many decimals as the tick step needs,
+ * so small ranges never print duplicate labels such as "0, 0, 1, 1".
+ * Values from 10,000 up are shortened (15M, 60k). `fractionDigits` still
+ * controls data labels and tooltips.
+ */
+function buildValueAxis(opts: {
+  digits?: number;
+  unit?: { position: 'left' | 'right'; value: string };
+  tickLabel?: { maxChar: number };
+}): { labels: AxisLabelSpec; tickMethod: ReturnType<typeof makeNiceTickMethod> } {
+  const state: TickState = { step: 0 };
+  const integerOnly = opts.digits === 0;
+  const tickMethod = makeNiceTickMethod(state, integerOnly);
+  const labels: AxisLabelSpec = {
+    format: (v: unknown) => {
+      const n = Number(v);
+      // Before G2 has computed ticks (or when it bypasses the tick method)
+      // fall back to the configured precision.
+      if (!state.step && opts.digits === undefined) return applyUnit(String(v), opts.unit);
+      const step = state.step || Math.pow(10, -(opts.digits ?? 0));
+      return applyUnit(formatTickNumber(n, step), opts.unit);
+    },
+  };
+  if (opts.tickLabel?.maxChar) {
+    labels.maxLength = opts.tickLabel.maxChar;
+  }
+  return { labels, tickMethod };
 }
 
 /**
@@ -204,7 +238,16 @@ export function compileTimeSeriesConfig(
     xScale.mask = config.xFormat;
   }
 
-  const yScale: Record<string, unknown> = { type: 'linear', nice: true };
+  const valueAxis = buildValueAxis({
+    digits,
+    unit: config.unit,
+    tickLabel: config.yTickLabel,
+  });
+  const yScale: Record<string, unknown> = {
+    type: 'linear',
+    nice: true,
+    tickMethod: valueAxis.tickMethod,
+  };
   if (
     config.yRange &&
     config.yRange.min != null &&
@@ -242,14 +285,7 @@ export function compileTimeSeriesConfig(
       y: {
         title: config.yTitle || false,
         grid: gridY,
-        ...((): { labels?: AxisLabelSpec } => {
-          const labels = buildAxisLabels({
-            digits,
-            unit: config.unit,
-            tickLabel: config.yTickLabel,
-          });
-          return labels ? { labels } : {};
-        })(),
+        labels: valueAxis.labels,
       },
     },
     legend,
@@ -299,14 +335,23 @@ export function compileBarColumnConfig(
     },
   };
 
-  // Labels: Always display the VALUE (yAxis)
+  // Labels: Always display the VALUE (yAxis).
+  // Single-series and dodged bars put the value just past the end of the bar,
+  // so short bars never push their label onto the category axis. Stacked
+  // segments keep the value inside and hide it when it does not fit.
   if (config.dataLabel) {
+    const stacked = !!color && config.groupType === 'stack';
     mark.labels = [
       {
         text: digits !== undefined
           ? (datum: Record<string, unknown>) => Number(datum[yAxis]).toFixed(digits)
           : yAxis,
         overlapHide: true,
+        ...(stacked
+          ? { position: 'inside', transform: [{ type: 'overflowHide' }, { type: 'contrastReverse' }] }
+          : isBar
+            ? { position: 'right', dx: 4, textAlign: 'start' }
+            : { position: 'top', dy: -4, textBaseline: 'bottom' }),
       },
     ];
   }
@@ -335,9 +380,14 @@ export function compileBarColumnConfig(
   // -- Scales ----------------------------------------------------------------
   // G2 Interval Mark expects 'x' to be the discrete (band) axis.
   // We use Transpose for Bar Charts to flip it to the vertical axis.
+  const valueAxis = buildValueAxis({
+    digits,
+    unit: config.unit,
+    tickLabel: config.yTickLabel,
+  });
   const scales = {
     x: { type: 'band' as const, padding: 0.5 },
-    y: { type: 'linear' as const, nice: true },
+    y: { type: 'linear' as const, nice: true, tickMethod: valueAxis.tickMethod },
   };
 
   // -- Temporal --------------------------------------------------------------
@@ -373,14 +423,7 @@ export function compileBarColumnConfig(
       y: {
         title: config.yTitle || false,
         grid: gridY,
-        ...((): { labels?: AxisLabelSpec } => {
-          const labels = buildAxisLabels({
-            digits,
-            unit: config.unit,
-            tickLabel: config.yTickLabel,
-          });
-          return labels ? { labels } : {};
-        })(),
+        labels: valueAxis.labels,
       },
     },
     legend,

@@ -20,7 +20,19 @@ import type {
   AxisLabelSpec,
   TooltipSpec,
 } from '../types/spec';
-import { parseDateTime, getTimeMask } from '../utils';
+import { parseDateTime } from '../utils';
+import {
+  fillBuckets,
+  formatTimeFull,
+  formatTimeTick,
+  inferStep,
+  isDateTimeLike,
+  labelledBuckets,
+  middleEllipsis,
+  pickLabelInterval,
+  timeMaskForSpan,
+  toTimestamp,
+} from './axis-format';
 import { resolveTheme, buildG2ThemeObject, buildTooltipCss } from './theme-registry';
 import { deepMerge } from './utils';
 import type { VistralTheme } from '../types/theme';
@@ -191,7 +203,7 @@ function composeLabelFormatter(
       s = value == null ? '' : String(value);
     }
     if (maxLength !== undefined && s.length > maxLength) {
-      return `${s.slice(0, maxLength)}...`;
+      return middleEllipsis(s, maxLength);
     }
     return s;
   };
@@ -898,7 +910,7 @@ export function buildG2Options(
     // Check both axes for mask config, though usually it's on the temporal axis
     const xMask = (spec.scales?.x as Record<string, unknown> | undefined)?.mask;
     const yMask = (spec.scales?.y as Record<string, unknown> | undefined)?.mask;
-    const mask = (xMask || yMask) as string | undefined ?? getTimeMask(minTs, maxTs);
+    const mask = (xMask || yMask) as string | undefined ?? timeMaskForSpan(minTs, maxTs);
 
     if (g2Spec.children) {
       for (const child of g2Spec.children) {
@@ -941,9 +953,108 @@ export function buildG2Options(
     }
   }
 
+  applyTimeBandAxis(g2Spec);
+  applyOutsideLabelHeadroom(g2Spec);
+
   if (spec.g2Overrides) {
     return deepMerge(g2Spec, spec.g2Overrides);
   }
 
   return g2Spec;
+}
+
+/**
+ * Bar/column charts keep a band (category) x scale, which G2 needs for bar
+ * widths. When the category values are timestamps, a plain band axis hides
+ * empty periods, repeats the date on every label and rotates crowded labels.
+ * This pass turns such an axis into a time-aware one:
+ *
+ * - the domain lists every bucket between the first and last timestamp, so
+ *   gaps keep their width;
+ * - labels appear only on round time boundaries (about 8 at most), show the
+ *   time of day, and add the date on the first label and when the day changes;
+ * - the tooltip title shows the full bucket time.
+ */
+/**
+ * Value labels drawn past the end of a bar need room inside the plot, or the
+ * longest bar's label is clipped. Extend the value domain by about 12% (the
+ * nice tick method then rounds it up to the next tick).
+ */
+function applyOutsideLabelHeadroom(g2Spec: Record<string, any>): void {
+  const data = g2Spec.data as Record<string, unknown>[] | undefined;
+  if (!Array.isArray(data) || data.length === 0 || !Array.isArray(g2Spec.children)) return;
+  for (const child of g2Spec.children) {
+    if (child.type !== 'interval' || !Array.isArray(child.labels)) continue;
+    const outside = child.labels.some((l: Record<string, unknown>) => l.position === 'right' || l.position === 'top');
+    const yField = child.encode?.y;
+    if (!outside || typeof yField !== 'string') continue;
+    if (child.scale?.y?.domain || child.scale?.y?.domainMax !== undefined) continue;
+    let max = -Infinity;
+    for (const row of data) {
+      const v = Number(row[yField]);
+      if (Number.isFinite(v) && v > max) max = v;
+    }
+    if (!(max > 0)) continue;
+    child.scale = { ...(child.scale ?? {}), y: { ...(child.scale?.y ?? {}), domainMax: max * 1.12 } };
+  }
+}
+
+function applyTimeBandAxis(g2Spec: Record<string, any>): void {
+  const data = g2Spec.data as Record<string, unknown>[] | undefined;
+  if (!Array.isArray(data) || data.length === 0 || !Array.isArray(g2Spec.children)) return;
+
+  for (const child of g2Spec.children) {
+    if (child.type !== 'interval') continue;
+    const field = child.encode?.x;
+    if (typeof field !== 'string') continue;
+    const scaleType = child.scale?.x?.type;
+    if (scaleType && scaleType !== 'band') continue;
+    if (Array.isArray(child.scale?.x?.domain)) continue;
+
+    const values = data.map((row) => row[field]);
+    if (!isDateTimeLike(values)) continue;
+
+    const unique = Array.from(new Set(values.map(toTimestamp).filter((t) => !Number.isNaN(t)))).sort(
+      (a, b) => a - b
+    );
+    const step = inferStep(unique);
+    const buckets = fillBuckets(unique, step);
+
+    // Use epoch numbers as band keys so filled buckets and data rows match.
+    g2Spec.data = (g2Spec.data as Record<string, unknown>[]).map((row) => {
+      const t = toTimestamp(row[field]);
+      return Number.isNaN(t) ? row : { ...row, [field]: t };
+    });
+
+    const interval = pickLabelInterval(buckets, step);
+    const labelled = labelledBuckets(buckets, interval);
+    const ordered = buckets.filter((t) => labelled.has(t));
+    const labelText = new Map<number, string>();
+    ordered.forEach((t, i) => labelText.set(t, formatTimeTick(t, ordered[i - 1], interval)));
+
+    child.scale = {
+      ...(child.scale ?? {}),
+      x: { ...(child.scale?.x ?? {}), type: 'band', domain: buckets },
+    };
+
+    g2Spec.axis = g2Spec.axis ?? {};
+    // G2 axes follow the channel, so this is the x axis even when a
+    // horizontal bar chart draws it vertically.
+    const axisKey = 'x';
+    const axis = g2Spec.axis[axisKey] === false ? false : { ...(g2Spec.axis[axisKey] ?? {}) };
+    if (axis !== false) {
+      axis.labelFormatter = (v: unknown) => labelText.get(Number(v)) ?? '';
+      axis.tickFilter = (v: unknown) => labelText.has(Number(v));
+      axis.labelAutoRotate = false;
+      axis.labelAutoHide = false;
+      axis.labelAutoEllipsis = false;
+      g2Spec.axis[axisKey] = axis;
+    }
+
+    const tooltip = child.tooltip === false ? false : { ...(child.tooltip ?? {}) };
+    if (tooltip !== false && tooltip.title === undefined) {
+      tooltip.title = (d: Record<string, unknown>) => formatTimeFull(Number(d[field]), step);
+      child.tooltip = tooltip;
+    }
+  }
 }
