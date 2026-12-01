@@ -139,8 +139,8 @@ describe('buildG2ThemeObject', () => {
 
   it('should fall back to DEFAULT_PALETTE when no palette is specified', () => {
     const result = buildG2ThemeObject(DARK_THEME);
-    // Falls back to Vistral's DEFAULT_PALETTE (Classic palette, first color is #4E79A7)
-    expect(result.color).toBe('#4E79A7');
+    // Falls back to Vistral's DEFAULT_PALETTE (Timeplus palette, first color is #FF73B6)
+    expect(result.color).toBe('#FF73B6');
     expect(Array.isArray(result.category10)).toBe(true);
     expect(Array.isArray(result.category20)).toBe(true);
   });

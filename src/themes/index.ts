@@ -131,10 +131,24 @@ export const singleColorPalettes: ColorPalette[] = [
 // Multi-color palettes for categorical data
 export const multiColorPalettes: ColorPalette[] = [
   {
+    label: 'Timeplus',
+    keyColor: 0,
+    keyColorValue: '#FF73B6',
+    values: [
+      '#FF73B6', // pink
+      '#8890FF', // indigo
+      '#27CCA8', // green
+      '#FF465F', // red
+      '#0BC5EA', // teal
+      '#B275FF', // purple
+      '#FF7C27', // orange
+      '#FFBF00', // yellow
+    ],
+  },
+  {
     // Tableau 10 (d3.schemeTableau10). Ten well separated, medium-saturation
-    // hues ordered so neighbouring series differ in hue first, then lightness.
-    // The default for categorical series: in the first eight colors no two are
-    // closer than about 19 ΔE (CAM02-UCS), against about 10 for "Dawn".
+    // hues, for charts with many categorical series: in the first eight colors
+    // no two are closer than about 19 ΔE (CAM02-UCS), against about 10 for "Dawn".
     label: 'Classic',
     keyColor: 0,
     keyColorValue: '#4E79A7',
@@ -149,21 +163,6 @@ export const multiColorPalettes: ColorPalette[] = [
       '#FF9DA7', // pink
       '#9C755F', // brown
       '#BAB0AC', // gray
-    ],
-  },
-  {
-    label: 'Timeplus',
-    keyColor: 0,
-    keyColorValue: '#FF73B6',
-    values: [
-      '#FF73B6', // pink
-      '#8890FF', // indigo
-      '#27CCA8', // green
-      '#FF465F', // red
-      '#0BC5EA', // teal
-      '#B275FF', // purple
-      '#FF7C27', // orange
-      '#FFBF00', // yellow
     ],
   },
   {
@@ -257,7 +256,7 @@ export const multiColorPalettes: ColorPalette[] = [
 export const allPalettes: ColorPalette[] = [...multiColorPalettes, ...singleColorPalettes];
 
 // Default palette
-export const DEFAULT_PALETTE = multiColorPalettes[0]; // Classic
+export const DEFAULT_PALETTE = multiColorPalettes[0];
 
 /**
  * Find a color palette by its values array

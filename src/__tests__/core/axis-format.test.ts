@@ -116,3 +116,14 @@ describe('bar/column charts with a time category axis', () => {
     expect(g2.children[0].scale?.x?.domain).toBeUndefined();
   });
 });
+
+describe('Classic palette', () => {
+  it('is available to choose but is not the default', async () => {
+    const { findPaletteByLabel, DEFAULT_PALETTE } = await import('../../themes');
+    expect(findPaletteByLabel('Classic').values).toEqual([
+      '#4E79A7', '#F28E2B', '#E15759', '#76B7B2', '#59A14F',
+      '#EDC948', '#B07AA1', '#FF9DA7', '#9C755F', '#BAB0AC',
+    ]);
+    expect(DEFAULT_PALETTE.label).toBe('Timeplus');
+  });
+});

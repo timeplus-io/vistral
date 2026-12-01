@@ -37,7 +37,7 @@ npm run typecheck      # TypeScript type checking only
 - **useStreamingData hook** - Manages streaming data with size limits. Note: `append()` treats arrays as multiple items, so wrap single row arrays: `append([[row]])` not `append([row])`
 - **useSparklineData hook** - Internally accumulates value history for sparkline rendering
 - **Theme system** - Dark/light themes defined in `src/themes/`, applied via `applyChartTheme()`
-- **Color palettes** - 7 multi-color (Classic = Tableau 10, the default; Timeplus, Dawn, Morning, Midnight, Ocean, Sunset) and 9 single-color palettes
+- **Color palettes** - 7 multi-color (Timeplus (default), Classic = Tableau 10, Dawn, Morning, Midnight, Ocean, Sunset) and 9 single-color palettes
 
 ### Type Definitions
 

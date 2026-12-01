@@ -325,7 +325,7 @@ All chart configs extend this base:
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `chartType` | `string` | required | Chart type identifier |
-| `colors` | `string[]` | Classic palette (Tableau 10) | Custom color palette |
+| `colors` | `string[]` | Dawn palette | Custom color palette |
 | `temporal` | `TemporalConfig` | - | Temporal binding configuration |
 
 ### TimeSeriesConfig (Line/Area)
@@ -851,7 +851,7 @@ When both `spec.theme` and the component `theme` prop are set, the component pro
 ```tsx
 import { multiColorPalettes, singleColorPalettes, findPaletteByLabel } from '@timeplus/vistral';
 
-// Multi-color: 'Classic' (default), 'Timeplus', 'Dawn', 'Morning', 'Midnight', 'Ocean', 'Sunset'
+// Multi-color: 'Timeplus', 'Classic' (Tableau 10), 'Dawn', 'Morning', 'Midnight', 'Ocean', 'Sunset'
 // Single-color: 'pink', 'red', 'orange', 'yellow', 'green', 'teal', 'indigo', 'purple', 'gray'
 
 const palette = findPaletteByLabel('Timeplus');
