@@ -110,6 +110,89 @@ describe('bar/column charts with a time category axis', () => {
     expect(g2.axis.x.labelAutoRotate).toBe(false);
   });
 
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  const localString = (t: number) => {
+    const d = new Date(t);
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ` +
+      `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  };
+  /** Axis labels for a column chart with `count` buckets of `stepMs`. */
+  const labelsFor = (start: Date, stepMs: number, count: number): string[] => {
+    const spec = compileBarColumnConfig({ chartType: 'column', xAxis: 'time', yAxis: 'calls' });
+    const rows = Array.from({ length: count }, (_, i) => ({
+      time: localString(start.getTime() + i * stepMs),
+      calls: i + 1,
+    }));
+    const g2 = buildG2Options(spec, rows);
+    return g2.children[0].scale.x.domain
+      .filter((t: number) => g2.axis.x.tickFilter(t))
+      .map((t: number) => g2.axis.x.labelFormatter(t));
+  };
+  const expectReadable = (labels: string[]) => {
+    expect(labels.length).toBeGreaterThan(1);
+    expect(labels.length).toBeLessThanOrEqual(8);
+    expect(new Set(labels).size).toBe(labels.length);
+  };
+
+  it('keeps the time of day for 7-minute buckets', () => {
+    const labels = labelsFor(new Date(2026, 11, 1, 17, 0), 7 * MIN, 10);
+    expectReadable(labels);
+    expect(labels[0]).toBe('Dec 1 17:00');
+    labels.slice(1).forEach((l) => expect(l).toMatch(/^\d{2}:\d{2}$/));
+  });
+
+  it('keeps the time of day for 7-minute buckets over several hours', () => {
+    const labels = labelsFor(new Date(2026, 11, 1, 17, 0), 7 * MIN, 60);
+    expectReadable(labels);
+    labels.forEach((l) => expect(l).toMatch(/\d{2}:\d{2}$/));
+  });
+
+  it('shows seconds for 7-second buckets', () => {
+    const labels = labelsFor(new Date(2026, 11, 1, 17, 0), 7000, 100);
+    expectReadable(labels);
+    labels.forEach((l) => expect(l).toMatch(/\d{2}:\d{2}:\d{2}$/));
+  });
+
+  it('keeps the time of day for 4-hour buckets that never hit midnight', () => {
+    // Labels land 16 hours apart. A time such as "17:00" may repeat on a
+    // later day, so check the full sequence.
+    expect(labelsFor(new Date(2026, 11, 1, 17, 0), 4 * 60 * MIN, 30)).toEqual([
+      'Dec 1 17:00', 'Dec 2 09:00', 'Dec 3 01:00', '17:00',
+      'Dec 4 09:00', 'Dec 5 01:00', '17:00', 'Dec 6 09:00',
+    ]);
+  });
+
+  it('shows dates only for multi-day buckets aligned to midnight', () => {
+    const labels = labelsFor(new Date(2026, 11, 1, 0, 0), 2 * 60 * MIN, 60);
+    expectReadable(labels);
+    expect(labels[0]).toBe('Dec 1');
+    labels.forEach((l) => expect(l).toMatch(/^Dec \d+$/));
+  });
+
+  it('keeps round labels for common bucket sizes', () => {
+    expect(labelsFor(new Date(2026, 11, 1, 17, 0), MIN, 60)).toEqual([
+      'Dec 1 17:00', '17:10', '17:20', '17:30', '17:40', '17:50',
+    ]);
+    expect(labelsFor(new Date(2026, 11, 1, 16, 36), 6 * MIN, 60)).toEqual([
+      'Dec 1 17:00', '18:00', '19:00', '20:00', '21:00', '22:00',
+    ]);
+  });
+
+  it('leaves timestamps with uneven gaps as plain categories', () => {
+    const spec = compileBarColumnConfig({ chartType: 'column', xAxis: 'time', yAxis: 'calls' });
+    const rows = [
+      { time: '2026-12-01 17:00:00', calls: 3 },
+      { time: '2026-12-01 17:00:07', calls: 1 },
+      { time: '2026-12-01 17:01:30', calls: 2 },
+      { time: '2026-12-01 17:05:00', calls: 4 },
+      { time: '2026-12-01 17:20:00', calls: 5 },
+    ];
+    const g2 = buildG2Options(spec, rows);
+    expect(g2.children[0].scale?.x?.domain).toBeUndefined();
+    expect(g2.axis?.x?.tickFilter).toBeUndefined();
+    expect(g2.data.map((r: { time: unknown }) => r.time)).toEqual(rows.map((r) => r.time));
+  });
+
   it('leaves plain category axes alone', () => {
     const spec = compileBarColumnConfig({ chartType: 'bar', xAxis: 'tool', yAxis: 'calls' });
     const g2 = buildG2Options(spec, [{ tool: 'Bash', calls: 3 }]);

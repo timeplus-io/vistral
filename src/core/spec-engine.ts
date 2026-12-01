@@ -27,6 +27,8 @@ import {
   formatTimeTick,
   inferStep,
   isDateTimeLike,
+  isOnGrid,
+  labelFormatInterval,
   labelledBuckets,
   middleEllipsis,
   pickLabelInterval,
@@ -964,18 +966,6 @@ export function buildG2Options(
 }
 
 /**
- * Bar/column charts keep a band (category) x scale, which G2 needs for bar
- * widths. When the category values are timestamps, a plain band axis hides
- * empty periods, repeats the date on every label and rotates crowded labels.
- * This pass turns such an axis into a time-aware one:
- *
- * - the domain lists every bucket between the first and last timestamp, so
- *   gaps keep their width;
- * - labels appear only on round time boundaries (about 8 at most), show the
- *   time of day, and add the date on the first label and when the day changes;
- * - the tooltip title shows the full bucket time.
- */
-/**
  * Value labels drawn past the end of a bar need room inside the plot, or the
  * longest bar's label is clipped. Extend the value domain by about 12% (the
  * nice tick method then rounds it up to the next tick).
@@ -999,6 +989,22 @@ function applyOutsideLabelHeadroom(g2Spec: Record<string, any>): void {
   }
 }
 
+/**
+ * Bar/column charts keep a band (category) x scale, which G2 needs for bar
+ * widths. When the category values are timestamps, a plain band axis hides
+ * empty periods, repeats the date on every label and rotates crowded labels.
+ * This pass turns such an axis into a time-aware one:
+ *
+ * - the domain lists every bucket between the first and last timestamp, so
+ *   gaps keep their width;
+ * - labels appear only on round time boundaries (about 8 at most), show the
+ *   time of day, and add the date on the first label and when the day changes;
+ * - the tooltip title shows the full bucket time.
+ *
+ * Timestamps with uneven gaps (raw event times) are left as plain categories:
+ * a band axis gives every bar the same width, so round time labels would not
+ * describe where the bars are.
+ */
 function applyTimeBandAxis(g2Spec: Record<string, any>): void {
   const data = g2Spec.data as Record<string, unknown>[] | undefined;
   if (!Array.isArray(data) || data.length === 0 || !Array.isArray(g2Spec.children)) return;
@@ -1018,6 +1024,7 @@ function applyTimeBandAxis(g2Spec: Record<string, any>): void {
       (a, b) => a - b
     );
     const step = inferStep(unique);
+    if (!isOnGrid(unique, step)) continue;
     const buckets = fillBuckets(unique, step);
 
     // Use epoch numbers as band keys so filled buckets and data rows match.
@@ -1029,8 +1036,9 @@ function applyTimeBandAxis(g2Spec: Record<string, any>): void {
     const interval = pickLabelInterval(buckets, step);
     const labelled = labelledBuckets(buckets, interval);
     const ordered = buckets.filter((t) => labelled.has(t));
+    const formatInterval = labelFormatInterval(ordered, interval);
     const labelText = new Map<number, string>();
-    ordered.forEach((t, i) => labelText.set(t, formatTimeTick(t, ordered[i - 1], interval)));
+    ordered.forEach((t, i) => labelText.set(t, formatTimeTick(t, ordered[i - 1], formatInterval)));
 
     child.scale = {
       ...(child.scale ?? {}),
